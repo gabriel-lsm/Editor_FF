@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+build/
+dist/
+*.spec
+*.db
+*.db-wal
+*.db-shm
+*.log
+*.mp4
+*.mov
+.idea/
+.vscode/
+Thumbs.db
+desktop.ini
