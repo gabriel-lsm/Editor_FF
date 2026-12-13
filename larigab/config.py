@@ -13,6 +13,7 @@ PADROES = {
     "pessoas": ["Larissa", "Gabriel"],
     "pastas_pessoas": {},           # nome -> nome da pasta (vazio = o próprio nome)
     "organizacao": "pessoa_produto",
+    "separar_variacoes": True,      # versões 2 em diante numa subpasta "Variações"
     "juntos": 0,                    # 0 = automático
     "espaco_minimo_gb": 3.0,
     "ignorar_pastas": "TESTE*",
@@ -20,6 +21,8 @@ PADROES = {
     "avisos_windows": True,
     "volume": 70,
 }
+
+PASTA_VARIACOES = "Variações"
 
 ORGANIZACOES = {
     "pessoa_produto": ("Pessoa › Produto", "{pessoa}/{produto}"),

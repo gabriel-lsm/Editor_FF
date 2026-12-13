@@ -165,7 +165,7 @@ class Producao:
                     suf = caminhos.slug(cv["sufixo"]).lower()
                     marca = f"B{numero}-V{v.numero}" if plano["config"]["versoes"] > 1 else f"V{numero}"
                     arq = f"{nome}_{marca}" + (f"_{suf}" if suf else "") + "." + cv["formato"]
-                    destino = caminhos.livre(pasta / arq, ocupados)
+                    destino = caminhos.livre(self.biblioteca.pasta_da_versao(pasta, v.numero) / arq, ocupados)
                     ocupados.add(caminhos.chave(destino))
                     params = {"config": cv, "trechos": v.trechos, "quadros": v.quadros, "partes": v.partes,
                               "audio": plano["audios"][v.numero][2],
@@ -215,7 +215,7 @@ class Producao:
             "SELECT params FROM tarefas WHERE base_id=? AND status<>'concluido'", e["base_id"])]
         versao = 1 + max(usadas, default=1)
         raiz = re.sub(r"_(?:B(\d+)-)?V(\d+)(?=_|$)", lambda m: f"_B{m[1] or m[2]}-V{versao}", Path(e["nome"]).stem, count=1)
-        destino = self._destino_livre(Path(e["caminho"]).parent / f"{raiz}.{c['formato']}")
+        destino = self._destino_livre(self.biblioteca.pasta_da_versao(Path(e["caminho"]).parent, versao) / f"{raiz}.{c['formato']}")
         params = {"config": c, "trechos": ini, "quadros": quadros, "partes": partes, "audio": str(audio or ""),
                   "imagem": self.caminho_imagem(c["imagem"]) if c["sobreposicao"] == "imagem" else "",
                   "versao": versao, "versao_nome": "Nova versão", "modelo_nome": e["modelo_nome"],

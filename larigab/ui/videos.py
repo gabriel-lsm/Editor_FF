@@ -198,21 +198,25 @@ class PaginaEditados(PaginaVideos):
         super().__init__(janela, "Vídeos editados")
         self.original = 0
         self.acoes.addWidget(botao("Abrir pasta", lambda: janela.abrir_pasta(self.n.config.editados), "pasta"))
-        self.f_busca = busca("Buscar por nome ou produto", self.atualizar)
+        self.f_busca = busca("Buscar por nome", self.atualizar)
+        self.f_busca.setMinimumWidth(150)
         self.f_pessoa = caixa([("", "Todas as pessoas")], acao=self.atualizar, largura=160)
         self.f_produto = caixa([(0, "Todos os produtos")], acao=self.atualizar, largura=160)
+        self.f_versao = caixa([("", "Todas as versões"), ("originais", "Só originais"), ("variacoes", "Só variações")],
+                              acao=self.atualizar, largura=152)
         self.f_status = caixa([("", "Qualquer status")] + [(k, tema.ESTADOS[k][0]) for k in ("pronto", "aprovado", "postado")],
                               acao=self.atualizar, largura=150)
         self.f_data = caixa([(None, "Qualquer data"), (0, "Hoje"), (1, "Desde ontem"), (6, "Últimos 7 dias"), (29, "Últimos 30 dias")],
                             acao=self.atualizar, largura=145)
         self.b_orig = botao("", lambda: self.so_do_original(0), "fechar", dica="Tirar este filtro")
         self.b_orig.hide()
+        self.acoes.insertWidget(0, self.b_orig)
         self._montar([Coluna("", "", 52, "mini"), Coluna("Nome", "nome", estica=True), Coluna("Pessoa", "pessoa", 105, "pessoa"),
                       Coluna("Produto", "produto", 160), Coluna("Criado", "criado_em", 130, "data"),
                       Coluna("Duração", "duracao", 68, "duracao"),
                       Coluna("Versão", lambda r: "Original" if r["versao"] == 1 else f"Variação {r['versao'] - 1}", 88),
                       Coluna("Status", "status", 95, "estado"), Coluna("Pasta", lambda r: self._pasta(r), 190)],
-                     [self.f_busca, self.f_pessoa, self.f_produto, self.f_status, self.f_data, self.b_orig],
+                     [self.f_busca, self.f_pessoa, self.f_produto, self.f_versao, self.f_status, self.f_data],
                      Vazio("editados", "Nenhum vídeo editado", "", botao("Ir para os originais", lambda: janela.ir("originais"))))
         self._botao_sel("Excluir", self.excluir, "lixeira")
         self._botao_sel("Passar para…", self._passar, "distribuicao")
@@ -240,7 +244,7 @@ class PaginaEditados(PaginaVideos):
         d = self.f_data.currentData()
         desde = (datetime.date.today() - datetime.timedelta(days=d)).isoformat() if d is not None else ""
         r = consultas.editados(self.n.banco, self.f_busca.text().strip(), self.f_produto.currentData(), self.f_pessoa.currentData(),
-                               self.f_status.currentData(), self.original, desde=desde)
+                               self.f_status.currentData(), self.original, desde=desde, versao=self.f_versao.currentData())
         self.t.trocar(r)
         self.sub.setText(f"{tema.qtd(len(r), 'vídeo')} · {tema.tamanho(sum(x['tamanho'] or 0 for x in r))}")
         if not r:
@@ -270,6 +274,12 @@ class PaginaEditados(PaginaVideos):
         if DialogoVersao(self.n, s[0], self).exec():
             self.janela.avisar("Nova versão na fila.")
 
+    def separar(self):
+        certo, r = tentar(self, self.n.biblioteca.separar_variacoes, self.t.ids())
+        if certo:
+            mostrar_erros(self, r[1])
+            self.janela.avisar(f"{tema.qtd(r[0], 'variação separada', 'variações separadas')} na subpasta")
+
     def _menu_pessoas(self, s):
         m = QMenu("Passar para", self)
         for p in self.pessoas():
@@ -298,7 +308,8 @@ class PaginaEditados(PaginaVideos):
         for k in ("pronto", "aprovado", "postado"):
             ms.addAction(tema.ESTADOS[k][0], lambda k=k: self.status(k))
         return [("Reproduzir", self.tocar, True), ("Nova versão…", self.nova_versao, um and bool(s[0]["trechos"])),
-                ("Abrir em Ferramentas", self.ferramentas, um), None, ms, self._menu_pessoas(s), None,
+                ("Abrir em Ferramentas", self.ferramentas, um), None, ms, self._menu_pessoas(s),
+                ("Mover variações para a subpasta", self.separar, any(map(self.n.biblioteca.fora_da_subpasta, s))), None,
                 ("Detalhes e histórico", self.detalhes, um), ("Mostrar na pasta", lambda: mostrar_na_pasta(s[0]["caminho"]), um),
                 ("Definir produto…", self.produto, True), ("Renomear…", self.renomear, um), None,
                 ("Enviar para a Lixeira", self.excluir, True)]

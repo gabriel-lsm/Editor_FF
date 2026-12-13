@@ -819,6 +819,7 @@ class PaginaConfig(Pagina):
             blocos.append(campo(t, self._com_botao(e)))
         blocos.append(rotulo("Trocar a pasta não move nenhum arquivo. Os vídeos da pasta antiga saem das listas, mas o histórico fica.", "dica", True))
         self.org = caixa([(k, v[0]) for k, v in ORGANIZACOES.items()])
+        self.separar = QCheckBox("Guardar as variações (V2, V3…) numa subpasta “Variações”, separadas das originais")
         self.ignorar = QLineEdit()
         self.pelo_nome = QCheckBox("Cadastrar o produto pelo nome do arquivo (como no script: KIT-HIDRABENE.mp4)")
         self.ff = QLineEdit()
@@ -837,7 +838,7 @@ class PaginaConfig(Pagina):
         ff.layout().addWidget(botao("Testar", self._testar))
         self.corpo.addWidget(rolavel(coluna(
             cartao(*blocos),
-            cartao(rotulo("Organização dos editados", "secao"), campo("Pastas dos vídeos novos", self.org),
+            cartao(rotulo("Organização dos editados", "secao"), campo("Pastas dos vídeos novos", self.org), self.separar,
                    campo("Ignorar pastas (separe com ;)", self.ignorar), self.pelo_nome),
             cartao(rotulo("Quem recebe os vídeos", "secao"), self.gente,
                    linha(botao("Adicionar pessoa", lambda: self._pessoa("", "", ""), "mais"),
@@ -858,7 +859,7 @@ class PaginaConfig(Pagina):
             w.activated.connect(self._mexeu)
         for w in (self.juntos, self.espaco):
             w.valueChanged.connect(self._mexeu)
-        for w in (self.pelo_nome, self.avisos):
+        for w in (self.separar, self.pelo_nome, self.avisos):
             w.clicked.connect(self._mexeu)
         self.gente.itemChanged.connect(self._mexeu)
 
@@ -886,6 +887,7 @@ class PaginaConfig(Pagina):
         self.ff.setText(c["ffmpeg"])
         self.ignorar.setText(c["ignorar_pastas"])
         marcar(self.org, c["organizacao"])
+        self.separar.setChecked(c["separar_variacoes"])
         self.pelo_nome.setChecked(c["produto_pelo_nome"])
         self.avisos.setChecked(c["avisos_windows"])
         self.juntos.setValue(c["juntos"])
@@ -960,6 +962,7 @@ class PaginaConfig(Pagina):
             c["ffmpeg"] = self.ff.text().strip()
             c["ignorar_pastas"] = self.ignorar.text()
             c["organizacao"] = self.org.currentData()
+            c["separar_variacoes"] = self.separar.isChecked()
             c["produto_pelo_nome"] = self.pelo_nome.isChecked()
             c["avisos_windows"] = self.avisos.isChecked()
             c["juntos"], c["espaco_minimo_gb"] = self.juntos.valor(), self.espaco.valor()

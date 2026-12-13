@@ -14,7 +14,7 @@ from PySide6.QtCore import QFile, QObject, Signal
 
 from . import caminhos, ffmpeg
 from .banco import agora, qtd
-from .config import ORGANIZACOES
+from .config import ORGANIZACOES, PASTA_VARIACOES
 
 VIDEOS = {".mp4", ".mov", ".m4v", ".mkv", ".avi", ".webm"}
 NOME_DE_CAMERA = re.compile(r"^(VID|IMG|PXL|MVIMG|video|WhatsApp|Screenrecorder|\d{8})[_ -]", re.I)
@@ -215,7 +215,7 @@ class Biblioteca(QObject):
                          self.banco.todos("SELECT id,nome,produto_id,mtime FROM originais WHERE existe=1")} if novos else {}
             produtos = {}
             for p, st, k in novos:
-                rel = p.relative_to(raiz).parts[:-1]
+                rel = [x for x in p.relative_to(raiz).parts[:-1] if x.lower() != PASTA_VARIACOES.lower()]
                 pessoa = next((pessoas[x.lower()] for x in rel if x.lower() in pessoas), "")
                 m = NOME_EDITADO.match(p.stem)
                 nome = m["nome"] if m else ""
@@ -490,7 +490,7 @@ class Biblioteca(QObject):
             for e in irmaos:
                 try:
                     pasta = self.config.originais / self.pasta_do_produto(produto_id) if tabela == "originais" \
-                        else self.pasta_de_saida(e["pessoa"], produto_id, e["criado_em"])
+                        else self.pasta_de_saida(e["pessoa"], produto_id, e["criado_em"], e["versao"])
                     self.mover_para(tabela, e["id"], pasta)
                 except (OSError, ValueError) as ex:
                     erros.append(str(ex))
@@ -499,7 +499,7 @@ class Biblioteca(QObject):
         self.mudou.emit()
         return erros
 
-    def pasta_de_saida(self, pessoa, produto_id, quando=None):
+    def pasta_de_saida(self, pessoa, produto_id, quando=None, versao=1):
         molde = ORGANIZACOES[self.config["organizacao"]][1]
         data = datetime.datetime.fromisoformat(quando) if quando else datetime.datetime.now()
         partes = {"{pessoa}": caminhos.nome_seguro(self.config.pasta_da_pessoa(pessoa) or "Sem Pessoa"),
@@ -507,7 +507,32 @@ class Biblioteca(QObject):
         p = self.config.editados
         for parte in molde.split("/"):
             p = p / partes[parte]
-        return p
+        return self.pasta_da_versao(p, versao)
+
+    def pasta_da_versao(self, pasta, versao):
+        """A original da edição (V1) fica na pasta; as variações, na subpasta delas."""
+        pasta = Path(pasta)
+        if versao > 1 and self.config["separar_variacoes"] and pasta.name.lower() != PASTA_VARIACOES.lower():
+            return pasta / PASTA_VARIACOES
+        return pasta
+
+    @staticmethod
+    def fora_da_subpasta(e):
+        return e["versao"] > 1 and Path(e["caminho"]).parent.name.lower() != PASTA_VARIACOES.lower()
+
+    def separar_variacoes(self, ids):
+        """Leva variações já prontas para a subpasta, dentro da pasta em que estão. Devolve (movidas, erros)."""
+        n, erros = 0, []
+        for i in ids:
+            e = self.banco.um("SELECT * FROM editados WHERE id=? AND existe=1", i)
+            if not e or not self.fora_da_subpasta(e):
+                continue
+            try:
+                self.mover_para("editados", i, Path(e["caminho"]).parent / PASTA_VARIACOES)
+                n += 1
+            except (OSError, ValueError) as ex:
+                erros.append(str(ex))
+        return n, erros
 
     def trocar_pessoa(self, base_ids, pessoa):
         """Passa o vídeo-base inteiro (com todas as versões) para outra pessoa."""
@@ -522,7 +547,7 @@ class Biblioteca(QObject):
             videos = self.banco.todos("SELECT * FROM editados WHERE base_id=? AND existe=1", b)
             try:
                 for e in videos:
-                    self.mover_para("editados", e["id"], self.pasta_de_saida(pessoa, e["produto_id"], e["criado_em"]))
+                    self.mover_para("editados", e["id"], self.pasta_de_saida(pessoa, e["produto_id"], e["criado_em"], e["versao"]))
                     self.banco.atualizar("editados", e["id"], pessoa=pessoa)
             except (OSError, ValueError) as ex:
                 erros.append(str(ex))
@@ -530,7 +555,7 @@ class Biblioteca(QObject):
             for t in self.banco.todos("SELECT id,destino,params FROM tarefas WHERE base_id=? AND "
                                       "status IN ('pendente','erro','cancelado')", b):
                 params = dict(json.loads(t["params"]), pessoa=pessoa)
-                novo = self.pasta_de_saida(pessoa, base["produto_id"], base["criado_em"]) / Path(t["destino"]).name
+                novo = self.pasta_de_saida(pessoa, base["produto_id"], base["criado_em"], params.get("versao", 1)) / Path(t["destino"]).name
                 self.banco.atualizar("tarefas", t["id"], destino=str(novo), params=json.dumps(params, ensure_ascii=False))
             self.banco.atualizar("bases", b, pessoa=pessoa, modo="manual")
             self.banco.evento("distribuicao", f"Vídeo-base passou de {base['pessoa'] or 'ninguém'} para {pessoa}",

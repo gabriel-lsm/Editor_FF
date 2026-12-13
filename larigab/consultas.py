@@ -29,8 +29,8 @@ def originais(b, busca="", produto=0, situacao="", ordem="recentes"):
       ORDER BY {ORDENS_O[ordem]}) WHERE ?3='' OR situacao=?3""", _busca(busca), produto, situacao)
 
 
-def editados(b, busca="", produto=0, pessoa="", status="", original=0, base=0, ordem="recentes", desde=""):
-    """pessoa: '-' = sem pessoa."""
+def editados(b, busca="", produto=0, pessoa="", status="", original=0, base=0, ordem="recentes", desde="", versao=""):
+    """pessoa: '-' = sem pessoa. versao: 'originais' (V1 e vídeos do script) ou 'variacoes'."""
     return b.todos(f"""SELECT e.*, p.nome produto, o.nome original, ba.numero base_numero
       FROM editados e LEFT JOIN produtos p ON p.id=e.produto_id LEFT JOIN originais o ON o.id=e.original_id
       LEFT JOIN bases ba ON ba.id=e.base_id
@@ -38,7 +38,8 @@ def editados(b, busca="", produto=0, pessoa="", status="", original=0, base=0, o
         AND (?2=0 OR (?2=-1 AND e.produto_id IS NULL) OR e.produto_id=?2)
         AND (?3='' OR e.pessoa=?3 OR (?3='-' AND e.pessoa='')) AND (?4='' OR e.status=?4)
         AND (?5=0 OR e.original_id=?5) AND (?6=0 OR e.base_id=?6) AND (?7='' OR substr(e.criado_em,1,10)>=?7)
-      ORDER BY {ORDENS_E[ordem]}""", _busca(busca), produto, pessoa, status, original, base, desde)
+        AND (?8='' OR (?8='originais')=(e.versao=1))
+      ORDER BY {ORDENS_E[ordem]}""", _busca(busca), produto, pessoa, status, original, base, desde, versao)
 
 
 def produtos(b, busca=""):

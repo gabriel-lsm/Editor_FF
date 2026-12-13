@@ -44,6 +44,7 @@ Na primeira vez ele pergunta a pasta principal. Se ela já tiver `Bruto`, `Edita
 
 - **Vídeo-base** é uma montagem. Dois vídeos-base do mesmo original nunca usam o mesmo trecho na mesma leva.
 - **Versões** são a original da edição (V1) e as variações dela (V2, V3...), com outra ordem, trechos, texto, cor ou ajuste visual.
+- As variações ficam numa subpasta `Variações`, ao lado das originais. Dá para desligar em Configurações. Em **Editados**, o filtro de versões mostra só originais ou só variações, e o menu do botão direito leva as antigas para a subpasta.
 - A divisão entre as pessoas conta vídeos-base. As versões ficam sempre juntas.
 
 Modelos que já vêm prontos:

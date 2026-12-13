@@ -221,7 +221,9 @@ class Fluxo(Base):
             self.assertEqual(len({x["trechos"] for x in meus}), 3)
             for x in meus:
                 self.assertAlmostEqual(x["duracao"], 449 / 30, delta=0.05)
-                self.assertEqual(Path(x["caminho"]).parent.parent.name, x["pessoa"])
+                pastas = Path(x["caminho"]).parts[:-1]
+                self.assertEqual(pastas[-1] == "Variações", x["versao"] > 1)
+                self.assertEqual(pastas[-3 if x["versao"] > 1 else -2], x["pessoa"])
                 self.assertEqual(x["audio"], "irma_larissa_15s.mp3")
                 self.assertTrue(json.loads(x["config"]))
         self.assertEqual({x["pessoa"] for x in feitos}, {"Larissa", "Gabriel"})
@@ -234,6 +236,7 @@ class Fluxo(Base):
             self.assertEqual(x["pessoa"], outra)
             self.assertTrue(Path(x["caminho"]).is_file())
             self.assertIn(outra, x["caminho"])
+            self.assertEqual(Path(x["caminho"]).parent.name == "Variações", x["versao"] > 1)
         self.assertEqual({r["pessoa"]: r["hoje"] for r in distribuicao.resumo(b)}[outra],
                          2 + (outra == "Larissa"))         # + o importado, que é da Larissa
         # nova versão a partir da receita
@@ -243,6 +246,30 @@ class Fluxo(Base):
         self.assertEqual([x["versao"] for x in consultas.editados(b, base=base, ordem="antigos")][-1], 4)
         self.n.biblioteca.varrer()
         self.assertEqual(len([x for x in consultas.editados(b)]), 8)          # nada duplicado pela vigia
+
+    def test_separar_variacoes(self):
+        b, bib = self.n.banco, self.n.biblioteca
+        self.n.config["separar_variacoes"] = False
+        self.n.config["organizacao"] = "data_pessoa"
+        self.por("KIT.mp4")
+        self.por("OUTRO_V2_ultimas-unidades.mp4", "05-12-2026/Larissa", "Editados")      # do script: V2 é original
+        self.por("SOLTO_B1-V2_x.mp4", "05-12-2026/Gabriel/Variações", "Editados")
+        self.varrer()
+        self.assertFalse(b.valor("SELECT COUNT(*) FROM produtos WHERE nome='Variações'"))
+        self.assertEqual([x["pessoa"] for x in consultas.editados(b, busca="SOLTO")], ["Gabriel"])
+        self.produzir([consultas.originais(b)[0]["id"]], bases=1, versoes=3, sobreposicao="nenhuma")
+        self.esperar()
+        self.assertFalse([x for x in consultas.editados(b, busca="KIT") if "Variações" in x["caminho"]])
+        self.assertEqual({x["nome"][:9] for x in consultas.editados(b, versao="originais")}, {"KIT_B1-V1", "OUTRO_V2_"})
+        self.assertEqual(len(consultas.editados(b, versao="variacoes")), 3)
+        todos = [x["id"] for x in consultas.editados(b)]
+        self.assertEqual(bib.separar_variacoes(todos), (2, []))
+        self.assertEqual(bib.separar_variacoes(todos), (0, []))
+        for x in consultas.editados(b):
+            self.assertTrue(Path(x["caminho"]).is_file())
+            self.assertEqual(Path(x["caminho"]).parent.name == "Variações", x["versao"] > 1)
+        bib.varrer()
+        self.assertEqual(len(consultas.editados(b)), 5)
 
     def test_nome_repetido_em_outra_leva(self):
         """PRODUTO (1).mp4 de uma leva nova não herda a situação nem as edições do antigo."""

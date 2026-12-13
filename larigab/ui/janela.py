@@ -130,7 +130,7 @@ class Janela(QMainWindow):
         p = self.paginas["editados"]
         p.f_busca.clear()
         p.atualizar()
-        for c, v in ((p.f_pessoa, pessoa), (p.f_produto, produto), (p.f_status, ""), (p.f_data, 0 if hoje else None)):
+        for c, v in ((p.f_pessoa, pessoa), (p.f_produto, produto), (p.f_versao, ""), (p.f_status, ""), (p.f_data, 0 if hoje else None)):
             c.blockSignals(True)
             marcar(c, v)
             c.blockSignals(False)
